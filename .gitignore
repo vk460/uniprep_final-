@@ -1,3 +1,7 @@
+# SQLite database files
+*.sqlite3
+*.db
+
 # Python
 __pycache__/
 *.py[cod]
@@ -15,6 +19,7 @@ ENV/
 *.log
 *.pot
 *.pyc
+local_settings.py
 db.sqlite3
 db.sqlite3-journal
 media/
@@ -64,6 +69,8 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+.pnpm-debug.log*
 
 # Frontend folder (separate frontend exists outside Backend)
 frontend/
+Backend/frontend/
