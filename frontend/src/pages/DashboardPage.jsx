@@ -46,13 +46,47 @@ export default function DashboardPage() {
     const load = async () => {
       try {
         setLoadingBranches(true);
-        const res = await fetch("http://localhost:8000/api/dataset/branches/");
+        setBranchesError("");
+        console.log("Fetching branches from API...");
+        
+        // Add timeout to fetch
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+        
+        const res = await fetch("http://localhost:8000/api/dataset/branches/", {
+          method: 'GET',
+          headers: {
+            'Accept': 'application/json',
+          },
+          signal: controller.signal,
+        });
+        
+        clearTimeout(timeoutId);
+        console.log("Response status:", res.status);
+        
+        if (!res.ok) {
+          throw new Error(`HTTP error! status: ${res.status}`);
+        }
+        
         const data = await res.json();
+        console.log("Branches data received:", data);
         if (!cancelled) {
-          setBranches(Array.isArray(data.branches) ? data.branches : []);
+          const branchesArray = Array.isArray(data.branches) ? data.branches : [];
+          console.log("Setting branches:", branchesArray);
+          setBranches(branchesArray);
+          if (branchesArray.length === 0) {
+            setBranchesError("No branches available in the dataset");
+          }
         }
       } catch (e) {
-        if (!cancelled) setBranchesError("Failed to load branches");
+        console.error("Error loading branches:", e);
+        if (!cancelled) {
+          if (e.name === 'AbortError') {
+            setBranchesError("Request timed out. Please check if the backend server is running.");
+          } else {
+            setBranchesError("Failed to load branches: " + e.message);
+          }
+        }
       } finally {
         if (!cancelled) setLoadingBranches(false);
       }
@@ -73,7 +107,7 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-100">
       {/* Header */}
-      <header className="bg-white/80 backdrop-blur-sm border-b border-gray-200/50 sticky top-0 z-10">
+      <header className="bg-white/80 backdrop-blur-sm border-b border-gray-200/50 fixed top-0 left-0 right-0 z-50">
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <Link to="/dashboard" className="flex items-center space-x-3 hover:opacity-80 transition-opacity">
@@ -137,7 +171,7 @@ export default function DashboardPage() {
 
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-6 py-12">
+      <div className="max-w-7xl mx-auto px-6 py-12 pt-28">
         {/* Welcome Section */}
         <div className="text-center mb-16">
           <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full mb-6 shadow-lg">
@@ -159,8 +193,39 @@ export default function DashboardPage() {
           </div>
 
           <div className="max-w-6xl mx-auto">
+            {loadingBranches && (
+              <div className="text-center py-12">
+                <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+                <p className="mt-4 text-gray-600">Loading branches...</p>
+              </div>
+            )}
+            
+            {!loadingBranches && branchesError && (
+              <div className="text-center py-12">
+                <div className="inline-flex items-center justify-center w-16 h-16 bg-red-100 rounded-full mb-4">
+                  <svg className="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <p className="text-red-600 font-medium">{branchesError}</p>
+                <p className="text-gray-500 mt-2 text-sm">Please make sure the backend server is running and the dataset is loaded.</p>
+              </div>
+            )}
+            
+            {!loadingBranches && !branchesError && branches.length === 0 && (
+              <div className="text-center py-12">
+                <div className="inline-flex items-center justify-center w-16 h-16 bg-yellow-100 rounded-full mb-4">
+                  <svg className="w-8 h-8 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                </div>
+                <p className="text-yellow-600 font-medium">No branches available</p>
+                <p className="text-gray-500 mt-2 text-sm">The dataset appears to be empty. Please check your data files.</p>
+              </div>
+            )}
+            
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-8">
-              {(loadingBranches ? [] : branches).map((branch) => (
+              {!loadingBranches && branches.map((branch) => (
                 <Link
                   key={branch.id}
                   to={`/branch/${branch.id}/year-selection`}
